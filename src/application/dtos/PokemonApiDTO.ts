@@ -1,7 +1,8 @@
+/** Dados de uma espécie como chegam da PokéAPI, já formatados. */
 export interface PokemonApiDTO {
   id: number;
   name: string;
-  image: string | null;
+  sprite: string | null;
   types: string[];
   hp: number;
   attack: number;

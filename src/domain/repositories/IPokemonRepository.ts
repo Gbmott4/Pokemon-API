@@ -1,12 +1,9 @@
 import { Pokemon } from '../entities/pokemon';
 
+/** Cache local das espécies vindas da PokéAPI. */
 export interface IPokemonRepository {
-  findAll(): Promise<Pokemon[]>;
-  findByType(type: string): Promise<Pokemon[]>;
-
-  findById(id: string): Promise<Pokemon | null>;
-  create(pokemon: Pokemon): Promise<void>;
-  update(pokemon: Pokemon): Promise<void>;
-  delete(id: string): Promise<void>;
-  updateLevel(id: string, newLevel: number): Promise<void>;
+  findById(id: number): Promise<Pokemon | null>;
+  findByName(name: string): Promise<Pokemon | null>;
+  /** Cria a espécie se ainda não existir (ou atualiza se já existir). */
+  save(pokemon: Pokemon): Promise<void>;
 }

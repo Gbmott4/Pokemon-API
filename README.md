@@ -6,14 +6,16 @@ O projeto aplica **Clean Architecture**, persiste os dados em **PostgreSQL** com
 
 ### Funcionalidades
 
-- **Catálogo de Pokémon:** cadastro, listagem com filtro por tipo, busca por ID, atualização completa (PUT), parcial (PATCH), só do nível e remoção.
+- **Consulta de espécies:** busca qualquer Pokémon real pelo id ou pelo nome. Primeiro no cache local e, se não encontrar, na [PokéAPI](https://pokeapi.co).
 - **Treinadores:** cadastro, busca, atualização e exclusão (e-mail único).
-- **Pokédex:** pesquisa de qualquer Pokémon real pelo nome na [PokéAPI](https://pokeapi.co).
-- **Capturas:** um treinador captura Pokémon da PokéAPI para a sua equipe, com limite de **6 Pokémon** por equipe, como nos jogos.
+- **Capturas:** um treinador captura um Pokémon, informando opcionalmente o nível (padrão 1) e um apelido, com limite de **6 Pokémon** por equipe, como nos jogos.
+- **Pokémon dos treinadores:** listagem de todos os Pokémon capturados (com o nome do treinador) e alteração de nível e apelido.
 
 ---
 
 ## ✅ Entrega 2: Persistência Relacional, Validação Zod e Integração PokéAPI
+
+> **Observação:** depois da Entrega 2 o modelo de dados foi reestruturado (veja [Banco de Dados](#️-banco-de-dados)). A pesquisa da Pokédex agora é feita por `GET /api/v1/pokemons/:idOrName`, e as capturas ficam na tabela `trainer_pokemons`. A tabela abaixo descreve a entrega como foi avaliada.
 
 | Requisito | Onde está |
 | --- | --- |
@@ -35,23 +37,24 @@ O projeto segue a **Clean Architecture**: as regras de negócio ficam no centro 
 ```text
 src/
 ├── domain/                  # [Camada 1] Núcleo: regras de negócio puras
-│   ├── entities/            # Pokemon, Trainer e TrainerCapture (com validações próprias)
+│   ├── entities/            # Pokemon (espécie), Trainer e TrainerPokemon (Pokémon do treinador)
 │   ├── errors/              # AppError e exceções do domínio (NotFound, Conflict, BadRequest...)
 │   ├── gateways/            # Interface IPokeApiGateway (contrato da API externa)
-│   └── repositories/        # IPokemonRepository, ITrainerRepository, ITrainerCaptureRepository
+│   └── repositories/        # IPokemonRepository, ITrainerRepository, ITrainerPokemonRepository
 │
 ├── application/             # [Camada 2] Casos de uso
 │   ├── dtos/                # Formato dos dados de entrada/saída
-│   └── use-cases/           # Uma classe por ação: CapturePokemon, SearchPokemon, CreateTrainer...
+│   └── use-cases/           # Uma classe por ação: CapturePokemon, GetPokemon, UpdateTrainerPokemon...
 │
 ├── infrastructure/          # [Camada 3] Detalhes externos
 │   ├── database/
-│   │   ├── in-memory/       # InMemoryPokemonRepository (Módulo 1)
+│   │   ├── in-memory/       # InMemoryPokemonRepository e InMemoryTrainerPokemonRepository (testes)
 │   │   └── prisma/          # PrismaPokemonRepository, PrismaTrainerRepository,
-│   │                        # PrismaTrainerCaptureRepository, Prisma Client e tradutor de erros
+│   │                        # PrismaTrainerPokemonRepository, Prisma Client e tradutor de erros
 │   ├── providers/           # PokeApiGateway: chama a PokéAPI com fetch
 │   └── http/
 │       ├── controllers/     # Recebem a requisição, chamam o caso de uso e respondem
+│       ├── presenters/      # Formatam a resposta JSON (sem dados sensíveis do treinador)
 │       ├── middlewares/     # validate-request (Zod) e error-handler global
 │       ├── routes/          # Rotas e anotações do Swagger
 │       └── schemas/         # Schemas Zod de validação
@@ -76,17 +79,17 @@ Caso de uso  ──→  IPokeApiGateway  ←── PokeApiGateway (pokeapi.co)
 Interface do repositório  ←── PrismaPokemonRepository (PostgreSQL)
 ```
 
-Como os casos de uso dependem apenas de **interfaces**, foi possível trocar o `InMemoryPokemonRepository` do Módulo 1 pelo `PrismaPokemonRepository` sem alterar a camada de domínio nem as regras de negócio. As **factories** em `main/` decidem qual implementação concreta é injetada.
+Como os casos de uso dependem apenas de **interfaces**, é possível trocar os repositórios Prisma pelos in-memory (por exemplo, nos testes) sem alterar a camada de domínio nem as regras de negócio. As **factories** em `main/` decidem qual implementação concreta é injetada.
 
 ### Exemplo: captura de um Pokémon
 
-1. `POST /api/v1/trainers/:trainerId/captures` com `{ "pokemonName": "pikachu" }`
-2. O Zod valida o UUID do treinador e o nome.
+1. `POST /api/v1/trainers/:trainerId/captures` com `{ "pokemonName": "pikachu", "level": 5, "nickname": "Faísca" }` (`level` e `nickname` são opcionais)
+2. O Zod valida o UUID do treinador, o nome, o nível (1 a 100) e o apelido (até 20 caracteres).
 3. O `CapturePokemonUseCase`:
    - verifica se o treinador existe (`404` se não existir);
    - verifica se a equipe já tem 6 Pokémon (`409` se tiver);
-   - busca o Pokémon na PokéAPI (`404` se não existir);
-   - salva a captura com nome, imagem oficial, tipos, HP, ataque e defesa.
+   - procura a espécie no cache local (`pokemons`); se não estiver lá, busca na PokéAPI (`404` se não existir) e salva no cache;
+   - cria o registro em `trainer_pokemons` com o nível e o apelido.
 
 ### Tratamento de erros
 
@@ -115,9 +118,13 @@ Um middleware global (`error-handler.ts`) padroniza todas as respostas de erro:
 
 PostgreSQL 16, acessado via Prisma (`prisma/schema.prisma`):
 
-- **pokemons:** catálogo próprio (id, name, type, hp, attack, defense, level)
-- **trainers:** treinadores (UUID gerado pelo banco, e-mail único)
-- **trainer_captures:** Pokémon capturados por cada treinador (exclusão em cascata ao remover o treinador)
+```text
+trainers 1 ──── N trainer_pokemons N ──── 1 pokemons
+```
+
+- **pokemons:** cache das **espécies** vindas da PokéAPI (id da PokéAPI, name, types, sprite, hp, attack, defense). Só guarda espécies que já foram capturadas por algum treinador.
+- **trainers:** treinadores (UUID gerado pelo banco, e-mail único).
+- **trainer_pokemons:** os Pokémon de cada treinador (entidade associativa): referência ao treinador e à espécie, `nickname` (opcional), `level` (1 a 100, padrão 1) e `captured_at`. Excluir um treinador apaga os Pokémon dele em cascata; a espécie continua no cache.
 
 ---
 
@@ -140,8 +147,8 @@ PostgreSQL 16, acessado via Prisma (`prisma/schema.prisma`):
 
 ```bash
 # 1. Clonar o repositório
-git clone https://github.com/Gbmott4/Pokemon-menager-API
-cd pokemon-manager-api
+git clone https://github.com/Gbmott4/Pokemon-API
+cd Pokemon-API
 
 # 2. Criar o .env a partir do exemplo e definir uma senha
 cp .env.example .env
@@ -176,17 +183,11 @@ npm start
 
 Todos os endpoints começam com `/api/v1`. A documentação interativa completa fica em `/api/docs`.
 
-### Pokémon
+### Pokémon (espécies)
 
 | Método | Endpoint | Descrição | Sucesso |
 | --- | --- | --- | --- |
-| POST | `/pokemons` | Cadastra um Pokémon | `201` |
-| GET | `/pokemons` | Lista os Pokémon (filtro opcional `?type=electric`) | `200` |
-| GET | `/pokemons/:id` | Busca um Pokémon pelo ID | `200` |
-| PUT | `/pokemons/:id` | Atualiza todos os dados | `200` |
-| PATCH | `/pokemons/:id` | Atualiza só os campos enviados | `200` |
-| PATCH | `/pokemons/:id/level` | Atualiza só o nível (1 a 100) | `200` |
-| DELETE | `/pokemons/:id` | Remove um Pokémon | `204` |
+| GET | `/pokemons/:idOrName` | Consulta uma espécie pelo id ou nome (cache local → PokéAPI) | `200` |
 
 ### Treinadores
 
@@ -195,29 +196,20 @@ Todos os endpoints começam com `/api/v1`. A documentação interativa completa 
 | POST | `/trainers` | Cadastra um treinador (retorna o UUID) | `201` |
 | GET | `/trainers/:id` | Busca um treinador | `200` |
 | PUT | `/trainers/:id` | Atualiza um treinador | `200` |
-| DELETE | `/trainers/:id` | Exclui um treinador e suas capturas | `204` |
+| DELETE | `/trainers/:id` | Exclui um treinador e os Pokémon dele | `204` |
 
-### Pokédex e Capturas
+### Pokémon dos treinadores
 
 | Método | Endpoint | Descrição | Sucesso |
 | --- | --- | --- | --- |
-| GET | `/pokedex/search?name=pikachu` | Pesquisa um Pokémon na PokéAPI | `200` |
-| POST | `/trainers/:trainerId/captures` | Captura um Pokémon para o treinador | `201` |
+| POST | `/trainers/:trainerId/captures` | Captura um Pokémon (`level` e `nickname` opcionais) | `201` |
 | GET | `/trainers/:trainerId/team` | Lista a equipe do treinador | `200` |
+| GET | `/trainer-pokemons` | Lista todos os Pokémon capturados, com o nome do treinador | `200` |
+| PATCH | `/trainer-pokemons/:id` | Altera o nível e/ou o apelido (`nickname: null` remove o apelido) | `200` |
 
 ---
 
 ## 🧪 Exemplos de Requisições
-
-### Cadastrar um Pokémon
-
-O `type` aceita maiúsculas ou minúsculas (`Electric`, `electric` ou `ELECTRIC`) e é salvo em maiúsculas. O `level` é opcional (padrão `1`).
-
-```bash
-curl -X POST http://localhost:3333/api/v1/pokemons \
-  -H "Content-Type: application/json" \
-  -d '{"id": "25", "name": "Pikachu", "type": "Electric", "hp": 35, "attack": 55, "defense": 40}'
-```
 
 ### Cadastrar um treinador e capturar Pokémon
 
@@ -230,16 +222,29 @@ curl -X POST http://localhost:3333/api/v1/trainers \
 # Captura um Pokémon (troque <UUID> pelo id retornado acima)
 curl -X POST http://localhost:3333/api/v1/trainers/<UUID>/captures \
   -H "Content-Type: application/json" \
-  -d '{"pokemonName": "charizard"}'
+  -d '{"pokemonName": "pikachu", "level": 5, "nickname": "Faísca"}'
 
 # Vê a equipe
 curl http://localhost:3333/api/v1/trainers/<UUID>/team
 ```
 
-### Pesquisar na PokéAPI
+### Listar e atualizar os Pokémon dos treinadores
 
 ```bash
-curl "http://localhost:3333/api/v1/pokedex/search?name=bulbasaur"
+# Todos os Pokémon capturados, com o nome do treinador
+curl http://localhost:3333/api/v1/trainer-pokemons
+
+# Sobe o nível e troca o apelido (troque <ID> pelo id do Pokémon do treinador)
+curl -X PATCH http://localhost:3333/api/v1/trainer-pokemons/<ID> \
+  -H "Content-Type: application/json" \
+  -d '{"level": 15, "nickname": "Raio"}'
+```
+
+### Consultar uma espécie
+
+```bash
+curl http://localhost:3333/api/v1/pokemons/bulbasaur
+curl http://localhost:3333/api/v1/pokemons/25
 ```
 
 ---
