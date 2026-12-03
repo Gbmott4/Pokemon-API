@@ -3,10 +3,10 @@ import swaggerAutogen from 'swagger-autogen';
 
 const doc = {
   info: {
-    version: '2.0.0',
+    version: '2.1.0',
     title: 'PokéManager API',
     description:
-      'API para gerenciamento de Pokémon, treinadores e capturas, integrada à PokéAPI oficial.',
+      'API para gerenciamento de treinadores e dos seus Pokémon, integrada à PokéAPI oficial.',
   },
   host: 'localhost:3333',
   basePath: '/',
@@ -16,55 +16,75 @@ const doc = {
   tags: [
     {
       name: 'Pokemons',
-      description: 'Catálogo de Pokémon cadastrados no banco',
+      description:
+        'Consulta de espécies (cache local de espécies capturadas + PokéAPI)',
     },
     {
       name: 'Trainers',
       description: 'Cadastro de treinadores',
     },
     {
-      name: 'Pokedex',
-      description: 'Pesquisa de Pokémon na PokéAPI oficial',
-    },
-    {
-      name: 'Captures',
-      description: 'Captura de Pokémon e equipe dos treinadores',
+      name: 'Trainer Pokémon',
+      description:
+        'Pokémon dos treinadores: captura, equipe, listagem e atualização de nível/apelido',
     },
   ],
   definitions: {
     Pokemon: {
-      id: '25',
-      name: 'Pikachu',
-      type: 'ELECTRIC',
+      id: 25,
+      name: 'pikachu',
+      types: ['electric'],
+      sprite:
+        'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png',
       hp: 35,
       attack: 55,
       defense: 40,
-      level: 1,
     },
-    CreatePokemonDto: {
-      $id: '25',
-      $name: 'Pikachu',
-      $type: 'ELECTRIC',
-      $hp: 35,
-      $attack: 55,
-      $defense: 40,
+    TrainerPokemon: {
+      id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      nickname: 'Faísca',
+      level: 12,
+      capturedAt: '2026-12-03T03:00:00.000Z',
+      pokemon: { $ref: '#/definitions/Pokemon' },
+    },
+    TrainerPokemonWithTrainer: {
+      id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      nickname: 'Faísca',
+      level: 12,
+      capturedAt: '2026-12-03T03:00:00.000Z',
+      pokemon: { $ref: '#/definitions/Pokemon' },
+      trainer: { name: 'Ash Ketchum' },
+    },
+    CapturePokemonDto: {
+      $pokemonName: 'pikachu',
       level: 5,
+      nickname: 'Faísca',
     },
-    UpdatePokemonDto: {
-      $name: 'Pikachu Fortalecido',
-      $type: 'ELECTRIC',
-      $hp: 50,
-      $attack: 65,
-      $defense: 45,
-      level: 10,
+    UpdateTrainerPokemonDto: {
+      level: 15,
+      nickname: 'Faísca',
     },
-    PatchPokemonDto: {
-      hp: 70,
+    CaptureResponse: {
+      message: 'Pokémon capturado com sucesso!',
+      data: { $ref: '#/definitions/TrainerPokemon' },
+    },
+    TeamResponse: {
+      trainerId: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+      total: 1,
+      team: [{ $ref: '#/definitions/TrainerPokemon' }],
+    },
+    TrainerPokemonListResponse: {
+      total: 1,
+      data: [{ $ref: '#/definitions/TrainerPokemonWithTrainer' }],
+    },
+    UpdateTrainerPokemonResponse: {
+      message: 'Pokémon atualizado com sucesso!',
+      data: { $ref: '#/definitions/TrainerPokemonWithTrainer' },
     },
     ErrorResponse: {
       status: 'error',
       statusCode: 404,
-      message: 'Pokémon não encontrado no catálogo.',
+      message: 'Pokémon não encontrado na PokéAPI.',
     },
   },
 };

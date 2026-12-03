@@ -28,15 +28,15 @@ interface PokeApiResponse {
 export class PokeApiGateway implements IPokeApiGateway {
   private readonly baseUrl = 'https://pokeapi.co/api/v2/pokemon';
 
-  async searchByName(name: string): Promise<PokemonApiDTO | null> {
-    const normalizedName = name.trim().toLowerCase();
+  async findByIdOrName(idOrName: string): Promise<PokemonApiDTO | null> {
+    const normalized = idOrName.trim().toLowerCase();
 
-    if (!normalizedName) {
+    if (!normalized) {
       return null;
     }
 
     const response = await fetch(
-      `${this.baseUrl}/${encodeURIComponent(normalizedName)}`,
+      `${this.baseUrl}/${encodeURIComponent(normalized)}`,
     );
 
     if (response.status === 404) {
@@ -55,7 +55,7 @@ export class PokeApiGateway implements IPokeApiGateway {
     return {
       id: data.id,
       name: data.name,
-      image:
+      sprite:
         data.sprites.other?.['official-artwork']?.front_default ??
         data.sprites.front_default,
       types: data.types.map((item) => item.type.name),

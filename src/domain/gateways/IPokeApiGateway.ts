@@ -1,5 +1,6 @@
 import { PokemonApiDTO } from '../../application/dtos/PokemonApiDTO';
 
 export interface IPokeApiGateway {
-  searchByName(name: string): Promise<PokemonApiDTO | null>;
+  /** Busca uma espécie na PokéAPI pelo nome ou pelo id. */
+  findByIdOrName(idOrName: string): Promise<PokemonApiDTO | null>;
 }

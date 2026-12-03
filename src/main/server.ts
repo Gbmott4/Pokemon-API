@@ -3,9 +3,8 @@ import { pokemonRoutes } from '../infrastructure/http/routes/pokemon-routes';
 import { swaggerUi, swaggerDocument } from './config/swagger';
 import { errorHandler } from '@infrastructure/http/middlewares/error-handler';
 import { trainerRoutes } from '../infrastructure/http/routes/trainer-routes';
-import { pokedexRoutes } from '../infrastructure/http/routes/pokedex-routes';
-import { captureRoutes } from '../infrastructure/http/routes/capture-routes';
-import { teamRoutes } from '../infrastructure/http/routes/team-routes';
+import { trainerTeamRoutes } from '../infrastructure/http/routes/trainer-team-routes';
+import { trainerPokemonRoutes } from '../infrastructure/http/routes/trainer-pokemon-routes';
 
 const app = express();
 
@@ -18,9 +17,8 @@ app.use(express.json());
 
 app.use('/api/v1/pokemons', pokemonRoutes);
 app.use('/api/v1/trainers', trainerRoutes);
-app.use('/api/v1/pokedex', pokedexRoutes);
-app.use('/api/v1/trainers', captureRoutes);
-app.use('/api/v1/trainers', teamRoutes);
+app.use('/api/v1/trainers', trainerTeamRoutes);
+app.use('/api/v1/trainer-pokemons', trainerPokemonRoutes);
 
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 

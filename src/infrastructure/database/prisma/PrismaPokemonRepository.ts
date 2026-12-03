@@ -2,109 +2,57 @@ import { Pokemon } from '../../../domain/entities/pokemon';
 import { IPokemonRepository } from '../../../domain/repositories/IPokemonRepository';
 import { prisma } from './client';
 
+type PokemonRow = {
+  id: number;
+  name: string;
+  types: string[];
+  sprite: string | null;
+  hp: number;
+  attack: number;
+  defense: number;
+};
+
+export function toPokemon(row: PokemonRow): Pokemon {
+  return new Pokemon(
+    row.id,
+    row.name,
+    row.types,
+    row.sprite,
+    row.hp,
+    row.attack,
+    row.defense,
+  );
+}
+
 export class PrismaPokemonRepository implements IPokemonRepository {
-  async findAll(): Promise<Pokemon[]> {
-    const rows = await prisma.pokemons.findMany({
-      orderBy: { name: 'asc' },
-    });
+  async findById(id: number): Promise<Pokemon | null> {
+    const row = await prisma.pokemons.findUnique({ where: { id } });
 
-    return rows.map(
-      (row) =>
-        new Pokemon(
-          row.id,
-          row.name,
-          row.type,
-          row.hp,
-          row.attack,
-          row.defense,
-          row.level,
-        ),
-    );
+    return row ? toPokemon(row) : null;
   }
 
-  async findByType(type: string): Promise<Pokemon[]> {
-    const rows = await prisma.pokemons.findMany({
-      where: {
-        type: {
-          equals: type,
-          mode: 'insensitive',
-        },
-      },
-      orderBy: { name: 'asc' },
-    });
-
-    return rows.map(
-      (row) =>
-        new Pokemon(
-          row.id,
-          row.name,
-          row.type,
-          row.hp,
-          row.attack,
-          row.defense,
-          row.level,
-        ),
-    );
-  }
-
-  async findById(id: string): Promise<Pokemon | null> {
+  async findByName(name: string): Promise<Pokemon | null> {
     const row = await prisma.pokemons.findUnique({
-      where: { id },
+      where: { name: name.toLowerCase() },
     });
 
-    if (!row) {
-      return null;
-    }
-
-    return new Pokemon(
-      row.id,
-      row.name,
-      row.type,
-      row.hp,
-      row.attack,
-      row.defense,
-      row.level,
-    );
+    return row ? toPokemon(row) : null;
   }
 
-  async create(pokemon: Pokemon): Promise<void> {
-    await prisma.pokemons.create({
-      data: {
-        id: pokemon.id,
-        name: pokemon.name,
-        type: pokemon.type,
-        hp: pokemon.hp,
-        attack: pokemon.attack,
-        defense: pokemon.defense,
-        level: pokemon.level,
-      },
-    });
-  }
+  async save(pokemon: Pokemon): Promise<void> {
+    const data = {
+      name: pokemon.name,
+      types: pokemon.types,
+      sprite: pokemon.sprite,
+      hp: pokemon.hp,
+      attack: pokemon.attack,
+      defense: pokemon.defense,
+    };
 
-  async update(pokemon: Pokemon): Promise<void> {
-    await prisma.pokemons.update({
+    await prisma.pokemons.upsert({
       where: { id: pokemon.id },
-      data: {
-        name: pokemon.name,
-        type: pokemon.type,
-        hp: pokemon.hp,
-        attack: pokemon.attack,
-        defense: pokemon.defense,
-        level: pokemon.level,
-      },
-    });
-  }
-
-  async delete(id: string): Promise<void> {
-    await prisma.pokemons.delete({
-      where: { id },
-    });
-  }
-
-  async updateLevel(id: string, newLevel: number): Promise<void> {
-    await prisma.pokemons.update({
-      where: { id },
-      data: { level: newLevel },
+      create: { id: pokemon.id, ...data },
+      update: data,
     });
   }
 }
