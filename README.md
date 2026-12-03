@@ -147,8 +147,8 @@ trainers 1 ──── N trainer_pokemons N ──── 1 pokemons
 
 ```bash
 # 1. Clonar o repositório
-git clone https://github.com/Gbmott4/Pokemon-menager-API
-cd pokemon-manager-api
+git clone https://github.com/Gbmott4/Pokemon-API
+cd Pokemon-API
 
 # 2. Criar o .env a partir do exemplo e definir uma senha
 cp .env.example .env

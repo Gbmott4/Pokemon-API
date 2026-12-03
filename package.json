@@ -40,11 +40,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Gbmott4/Pokemon-menager-API.git"
+    "url": "git+https://github.com/Gbmott4/Pokemon-API.git"
   },
   "type": "commonjs",
   "bugs": {
-    "url": "https://github.com/Gbmott4/Pokemon-menager-API/issues"
+    "url": "https://github.com/Gbmott4/Pokemon-API/issues"
   },
-  "homepage": "https://github.com/Gbmott4/Pokemon-menager-API#readme"
+  "homepage": "https://github.com/Gbmott4/Pokemon-API#readme"
 }
