@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import { AppError } from '@domain/errors/app-error';
 import { PrismaErrorMapper } from '@infrastructure/database/prisma/prisma-error-mapper';
+import { logger } from '../../observability/logger';
 
 export function errorHandler(
   error: Error,
@@ -63,7 +64,10 @@ export function errorHandler(
   }
 
   // 5. Erros inesperados: não expor detalhes internos
-  console.error('💥 [Uncaught Exception]:', error);
+  logger.error(
+    { err: error, method: req.method, url: req.originalUrl },
+    'Erro inesperado',
+  );
 
   return res.status(500).json({
     status: 'error',

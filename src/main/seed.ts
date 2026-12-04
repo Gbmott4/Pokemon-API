@@ -2,11 +2,12 @@
  * Cria (ou promove) o administrador inicial.
  * O register sempre cria TRAINER, então o primeiro ADMIN nasce aqui.
  *
- * Uso: npm run db:seed  (lê ADMIN_NAME, ADMIN_EMAIL e ADMIN_PASSWORD do .env)
+ * Uso: npm run db:seed (dev) ou npm run db:seed:prod (imagem de produção).
+ * Lê ADMIN_NAME, ADMIN_EMAIL e ADMIN_PASSWORD do ambiente (.env).
  */
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
-import { BcryptHashProvider } from '../src/infrastructure/providers/BcryptHashProvider';
+import { BcryptHashProvider } from '../infrastructure/providers/BcryptHashProvider';
 
 const prisma = new PrismaClient();
 

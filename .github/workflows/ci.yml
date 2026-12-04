@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main, versao-atualizada]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ci:
+    name: Lint, Typecheck, Testes e Build
+    runs-on: ubuntu-latest
+
+    # PostgreSQL temporário, só para esta execução
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: poke_user
+          POSTGRES_PASSWORD: poke_password
+          POSTGRES_DB: pokemon_manager_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    # Variáveis validadas pelo env.ts (Zod). Nenhuma é segredo de produção.
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://poke_user:poke_password@localhost:5432/pokemon_manager_test
+      JWT_SECRET: chave_da_pipeline_de_ci_com_no_minimo_32_caracteres
+      FRONTEND_URL: http://localhost:3000
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22 (com cache do npm)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Instalar dependências (npm ci)
+        run: npm ci
+
+      - name: Gerar o Prisma Client
+        run: npx prisma generate
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # O globalSetup dos testes de integração recria o banco e aplica as migrations
+      - name: Testes unitários + integração (com cobertura)
+        run: npm run test:ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Publicar relatório de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 7

@@ -7,7 +7,8 @@
   },
   "servers": [
     {
-      "url": "http://localhost:3333/"
+      "url": "/",
+      "description": "Servidor atual"
     }
   ],
   "tags": [
@@ -18,6 +19,10 @@
     {
       "name": "Me",
       "description": "Rotas do treinador logado (o id vem do token JWT)"
+    },
+    {
+      "name": "Health",
+      "description": "Healthcheck usado pelo deploy"
     },
     {
       "name": "Pokemons",
@@ -33,6 +38,23 @@
     }
   ],
   "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Healthcheck da API e do banco",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "API e banco funcionando"
+          },
+          "503": {
+            "description": "Banco indisponível"
+          }
+        }
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
         "tags": [

@@ -8,9 +8,7 @@ const doc = {
     description:
       'API para gerenciamento de treinadores e dos seus Pokémon, integrada à PokéAPI oficial.',
   },
-  host: 'localhost:3333',
-  basePath: '/',
-  schemes: ['http'],
+  servers: [{ url: '/', description: 'Servidor atual' }],
   consumes: ['application/json'],
   produces: ['application/json'],
   tags: [
@@ -22,6 +20,10 @@ const doc = {
     {
       name: 'Me',
       description: 'Rotas do treinador logado (o id vem do token JWT)',
+    },
+    {
+      name: 'Health',
+      description: 'Healthcheck usado pelo deploy',
     },
     {
       name: 'Pokemons',
@@ -170,12 +172,12 @@ const doc = {
 
 const outputFile = path.resolve(__dirname, 'swagger-output.json');
 
-// Apontar para o server.ts faz o swagger-autogen seguir os app.use() e
+// Apontar para o app.ts faz o swagger-autogen seguir os app.use() e
 // documentar todas as rotas já com os prefixos corretos (/api/v1/...).
 // O caminho precisa usar "/": no Windows o path.resolve usa barra invertida
-// e o swagger-autogen deixa de seguir os imports do server.ts.
+// e o swagger-autogen deixa de seguir os imports do app.ts.
 const endpointsFiles = [
-  path.resolve(__dirname, '../server.ts').split(path.sep).join('/'),
+  path.resolve(__dirname, '../app.ts').split(path.sep).join('/'),
 ];
 
 swaggerAutogen({ openapi: '3.0.0' })(outputFile, endpointsFiles, doc);
