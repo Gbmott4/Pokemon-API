@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import { AppError } from '@domain/errors/app-error';
 import { PrismaErrorMapper } from '@infrastructure/database/prisma/prisma-error-mapper';
+import { logger } from '../../observability/logger';
 
 export function errorHandler(
   error: Error,
@@ -23,7 +24,25 @@ export function errorHandler(
     });
   }
 
-  // 2. Erros conhecidos do Prisma
+  // 2. Erros do parser de JSON (body inválido ou maior que o limite)
+  const parserError = error as { type?: unknown; status?: unknown };
+
+  if (
+    typeof parserError.type === 'string' &&
+    typeof parserError.status === 'number'
+  ) {
+    const statusCode = parserError.status;
+    const message =
+      parserError.type === 'entity.too.large'
+        ? 'O corpo da requisição excede o limite de 10 kb.'
+        : 'Corpo da requisição inválido (JSON malformado).';
+
+    return res
+      .status(statusCode)
+      .json({ status: 'error', statusCode, message });
+  }
+
+  // 3. Erros conhecidos do Prisma
   const prismaError = PrismaErrorMapper.map(error);
 
   if (prismaError) {
@@ -34,7 +53,7 @@ export function errorHandler(
     });
   }
 
-  // 3. Erros operacionais da aplicação
+  // 4. Erros operacionais da aplicação
   if (error instanceof AppError) {
     return res.status(error.statusCode).json({
       status: 'error',
@@ -44,8 +63,11 @@ export function errorHandler(
     });
   }
 
-  // 4. Erros inesperados: não expor detalhes internos
-  console.error('💥 [Uncaught Exception]:', error);
+  // 5. Erros inesperados: não expor detalhes internos
+  logger.error(
+    { err: error, method: req.method, url: req.originalUrl },
+    'Erro inesperado',
+  );
 
   return res.status(500).json({
     status: 'error',

@@ -3,11 +3,13 @@ import { CapturePokemonUseCase } from '../../../application/use-cases/CapturePok
 import { GetTrainerTeamUseCase } from '../../../application/use-cases/GetTrainerTeamUseCase';
 import { ListTrainerPokemonsUseCase } from '../../../application/use-cases/ListTrainerPokemonsUseCase';
 import { UpdateTrainerPokemonUseCase } from '../../../application/use-cases/UpdateTrainerPokemonUseCase';
+import { ReleasePokemonUseCase } from '../../../application/use-cases/ReleasePokemonUseCase';
 import {
-  CapturePokemonInput,
+  CatchPokemonInput,
   UpdateTrainerPokemonInput,
 } from '../schemas/pokemon-schemas';
 import { presentTrainerPokemon } from '../presenters/pokemon-presenter';
+import { getAuthenticatedUser } from '../middlewares/authenticated-user';
 
 export class TrainerPokemonController {
   constructor(
@@ -15,12 +17,13 @@ export class TrainerPokemonController {
     private getTrainerTeamUseCase: GetTrainerTeamUseCase,
     private listTrainerPokemonsUseCase: ListTrainerPokemonsUseCase,
     private updateTrainerPokemonUseCase: UpdateTrainerPokemonUseCase,
+    private releasePokemonUseCase: ReleasePokemonUseCase,
   ) {}
 
-  async capture(req: Request, res: Response) {
-    const trainerId = String(req.params.trainerId);
-    const { pokemonName, level, nickname } =
-      req.body as CapturePokemonInput['body'];
+  // POST /me/team/catch — o treinador vem do JWT
+  async catch(req: Request, res: Response) {
+    const { id: trainerId } = getAuthenticatedUser(req);
+    const { pokemonName, level, nickname } = req.body as CatchPokemonInput;
 
     const captured = await this.capturePokemonUseCase.execute({
       trainerId,
@@ -35,16 +38,28 @@ export class TrainerPokemonController {
     });
   }
 
-  async team(req: Request, res: Response) {
-    const trainerId = String(req.params.trainerId);
+  // DELETE /me/team/:captureId — só o dono solta
+  async release(req: Request, res: Response) {
+    const { id: trainerId } = getAuthenticatedUser(req);
 
-    const team = await this.getTrainerTeamUseCase.execute(trainerId);
-
-    return res.status(200).json({
+    await this.releasePokemonUseCase.execute({
+      captureId: String(req.params.captureId),
       trainerId,
-      total: team.length,
-      team: team.map((item) => presentTrainerPokemon(item)),
     });
+
+    return res.status(204).send();
+  }
+
+  // GET /me/team
+  async myTeam(req: Request, res: Response) {
+    const { id: trainerId } = getAuthenticatedUser(req);
+
+    return this.sendTeam(res, trainerId);
+  }
+
+  // GET /trainers/:trainerId/team (pública)
+  async team(req: Request, res: Response) {
+    return this.sendTeam(res, String(req.params.trainerId));
   }
 
   async list(_req: Request, res: Response) {
@@ -58,12 +73,14 @@ export class TrainerPokemonController {
     });
   }
 
+  // PATCH /trainer-pokemons/:id — só o dono altera
   async update(req: Request, res: Response) {
-    const id = String(req.params.id);
+    const { id: trainerId } = getAuthenticatedUser(req);
     const { level, nickname } = req.body as UpdateTrainerPokemonInput;
 
     const updated = await this.updateTrainerPokemonUseCase.execute({
-      id,
+      id: String(req.params.id),
+      trainerId,
       level,
       nickname,
     });
@@ -71,6 +88,16 @@ export class TrainerPokemonController {
     return res.status(200).json({
       message: 'Pokémon atualizado com sucesso!',
       data: presentTrainerPokemon(updated, { withTrainer: true }),
+    });
+  }
+
+  private async sendTeam(res: Response, trainerId: string) {
+    const team = await this.getTrainerTeamUseCase.execute(trainerId);
+
+    return res.status(200).json({
+      trainerId,
+      total: team.length,
+      team: team.map((item) => presentTrainerPokemon(item)),
     });
   }
 }

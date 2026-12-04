@@ -1,59 +1,20 @@
 import { Router } from 'express';
 import { makeTrainerController } from '../../../main/factories/makeTrainerController';
 import { validateRequest } from '../middlewares/validate-request';
-import { createTrainerSchema } from '../schemas/trainer-schemas';
-import { z } from 'zod';
+import { ensureAuthenticated } from '../middlewares/ensure-authenticated';
+import { ensureRole } from '../middlewares/ensure-role';
+import {
+  trainerIdParamsSchema,
+  updateTrainerRoleSchema,
+  updateTrainerSchema,
+} from '../schemas/trainer-schemas';
 
 const trainerRoutes = Router();
 
 const trainerController = makeTrainerController();
 
-// Schema para validar o UUID do treinador
-const trainerIdParamsSchema = z.object({
-  id: z.string().uuid('O ID do treinador deve ser um UUID válido'),
-});
+// O cadastro agora é feito em POST /auth/register
 
-// Cadastrar treinador
-trainerRoutes.post(
-  '/',
-  validateRequest({ body: createTrainerSchema }),
-  (req, res) => {
-    /*
-      #swagger.tags = ['Trainers']
-      #swagger.summary = 'Cadastra um novo treinador'
-      #swagger.description = 'Adiciona um treinador ao banco de dados. O ID é gerado automaticamente pelo PostgreSQL.'
-
-      #swagger.requestBody = {
-        required: true,
-        content: {
-          'application/json': {
-            schema: {
-              type: 'object',
-              required: ['name', 'email', 'city'],
-              properties: {
-                name: { type: 'string', example: 'Ash Ketchum' },
-                email: { type: 'string', example: 'ash@example.com' },
-                city: { type: 'string', example: 'Pallet' }
-              }
-            }
-          }
-        }
-      }
-
-      #swagger.responses[201] = {
-        description: 'Treinador cadastrado com sucesso'
-      }
-
-      #swagger.responses[409] = {
-        description: 'Já existe um treinador cadastrado com este e-mail'
-      }
-    */
-
-    return trainerController.create(req, res);
-  },
-);
-
-// Buscar treinador por ID
 trainerRoutes.get(
   '/:id',
   validateRequest({ params: trainerIdParamsSchema }),
@@ -61,123 +22,111 @@ trainerRoutes.get(
     /*
       #swagger.tags = ['Trainers']
       #swagger.summary = 'Busca um treinador por ID'
+      #swagger.description = 'Rota pública: não mostra o e-mail.'
 
-      #swagger.parameters['id'] = {
-        in: 'path',
-        description: 'UUID do treinador',
-        required: true,
-        type: 'string',
-        format: 'uuid'
-      }
+      #swagger.parameters['id'] = { in: 'path', description: 'UUID do treinador', required: true, type: 'string', format: 'uuid' }
 
       #swagger.responses[200] = {
-        description: 'Treinador encontrado com sucesso'
+        description: 'Treinador encontrado',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/TrainerPublicResponse' } } }
       }
-
-      #swagger.responses[400] = {
-        description: 'UUID inválido'
-      }
-
-      #swagger.responses[404] = {
-        description: 'Treinador não encontrado'
-      }
+      #swagger.responses[400] = { description: 'UUID inválido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+      #swagger.responses[404] = { description: 'Treinador não encontrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
     */
 
     return trainerController.getById(req, res);
   },
 );
 
-// Atualizar treinador
 trainerRoutes.put(
   '/:id',
-  validateRequest({
-    params: trainerIdParamsSchema,
-    body: createTrainerSchema,
-  }),
+  ensureAuthenticated,
+  validateRequest({ params: trainerIdParamsSchema, body: updateTrainerSchema }),
   (req, res) => {
     /*
       #swagger.tags = ['Trainers']
       #swagger.summary = 'Atualiza um treinador'
-      #swagger.description = 'Atualiza o nome, e-mail e cidade de um treinador existente.'
+      #swagger.description = 'Atualiza nome, e-mail e cidade. Só o próprio treinador ou um ADMIN.'
+      #swagger.security = [{ "bearerAuth": [] }]
 
-      #swagger.parameters['id'] = {
-        in: 'path',
-        description: 'UUID do treinador',
-        required: true,
-        type: 'string',
-        format: 'uuid'
-      }
+      #swagger.parameters['id'] = { in: 'path', description: 'UUID do treinador', required: true, type: 'string', format: 'uuid' }
 
       #swagger.requestBody = {
         required: true,
-        content: {
-          'application/json': {
-            schema: {
-              type: 'object',
-              required: ['name', 'email', 'city'],
-              properties: {
-                name: { type: 'string', example: 'Ash Ketchum' },
-                email: { type: 'string', example: 'ash.updated@example.com' },
-                city: { type: 'string', example: 'Viridian' }
-              }
-            }
-          }
-        }
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/UpdateTrainerDto' } } }
       }
 
       #swagger.responses[200] = {
-        description: 'Treinador atualizado com sucesso'
+        description: 'Treinador atualizado',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/TrainerPrivateResponse' } } }
       }
-
-      #swagger.responses[400] = {
-        description: 'UUID ou dados inválidos'
-      }
-
-      #swagger.responses[404] = {
-        description: 'Treinador não encontrado'
-      }
-
-      #swagger.responses[409] = {
-        description: 'Já existe um treinador cadastrado com este e-mail'
-      }
+      #swagger.responses[400] = { description: 'UUID ou dados inválidos', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+      #swagger.responses[401] = { description: 'Não autenticado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+      #swagger.responses[403] = { description: 'Não é o seu perfil', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+      #swagger.responses[404] = { description: 'Treinador não encontrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+      #swagger.responses[409] = { description: 'E-mail já cadastrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
     */
 
     return trainerController.update(req, res);
   },
 );
 
-// Excluir treinador
 trainerRoutes.delete(
   '/:id',
+  ensureAuthenticated,
   validateRequest({ params: trainerIdParamsSchema }),
   (req, res) => {
     /*
       #swagger.tags = ['Trainers']
       #swagger.summary = 'Exclui um treinador'
-      #swagger.description = 'Remove um treinador cadastrado pelo seu UUID.'
+      #swagger.description = 'Remove o treinador e os Pokémon dele. Só o próprio treinador ou um ADMIN.'
+      #swagger.security = [{ "bearerAuth": [] }]
 
-      #swagger.parameters['id'] = {
-        in: 'path',
-        description: 'UUID do treinador',
-        required: true,
-        type: 'string',
-        format: 'uuid'
-      }
+      #swagger.parameters['id'] = { in: 'path', description: 'UUID do treinador', required: true, type: 'string', format: 'uuid' }
 
-      #swagger.responses[204] = {
-        description: 'Treinador excluído com sucesso'
-      }
-
-      #swagger.responses[400] = {
-        description: 'UUID inválido'
-      }
-
-      #swagger.responses[404] = {
-        description: 'Treinador não encontrado'
-      }
+      #swagger.responses[204] = { description: 'Treinador excluído' }
+      #swagger.responses[401] = { description: 'Não autenticado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+      #swagger.responses[403] = { description: 'Não é o seu perfil', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+      #swagger.responses[404] = { description: 'Treinador não encontrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
     */
 
     return trainerController.delete(req, res);
+  },
+);
+
+trainerRoutes.patch(
+  '/:id/role',
+  ensureAuthenticated,
+  ensureRole(['GYM_LEADER', 'ADMIN']),
+  validateRequest({
+    params: trainerIdParamsSchema,
+    body: updateTrainerRoleSchema,
+  }),
+  (req, res) => {
+    /*
+      #swagger.tags = ['Trainers']
+      #swagger.summary = 'Altera o papel de um treinador (RBAC)'
+      #swagger.description = 'Só GYM_LEADER ou ADMIN. Só um ADMIN concede ou retira o papel ADMIN, e ninguém altera o próprio papel.'
+      #swagger.security = [{ "bearerAuth": [] }]
+
+      #swagger.parameters['id'] = { in: 'path', description: 'UUID do treinador', required: true, type: 'string', format: 'uuid' }
+
+      #swagger.requestBody = {
+        required: true,
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/UpdateRoleDto' } } }
+      }
+
+      #swagger.responses[200] = {
+        description: 'Papel atualizado',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/TrainerPublicResponse' } } }
+      }
+      #swagger.responses[400] = { description: 'Papel inválido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+      #swagger.responses[401] = { description: 'Não autenticado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+      #swagger.responses[403] = { description: 'Papel sem permissão', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+      #swagger.responses[404] = { description: 'Treinador não encontrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    */
+
+    return trainerController.updateRole(req, res);
   },
 );
 

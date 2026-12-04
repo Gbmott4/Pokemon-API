@@ -1,31 +1,41 @@
-import express, { NextFunction, Request, Response } from 'express';
-import { pokemonRoutes } from '../infrastructure/http/routes/pokemon-routes';
-import { swaggerUi, swaggerDocument } from './config/swagger';
-import { errorHandler } from '@infrastructure/http/middlewares/error-handler';
-import { trainerRoutes } from '../infrastructure/http/routes/trainer-routes';
-import { trainerTeamRoutes } from '../infrastructure/http/routes/trainer-team-routes';
-import { trainerPokemonRoutes } from '../infrastructure/http/routes/trainer-pokemon-routes';
+import { app } from './app';
+import { env } from '../infrastructure/config/env';
+import { logger } from '../infrastructure/observability/logger';
+import { prisma } from '../infrastructure/database/prisma/client';
 
-const app = express();
-
-app.use((req: Request, res: Response, next: NextFunction) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
-  next();
+const server = app.listen(env.PORT, '0.0.0.0', () => {
+  logger.info(
+    `⚡️ PokéManager API rodando em modo [${env.NODE_ENV}] na porta ${env.PORT}`,
+  );
 });
 
-app.use(express.json());
+/**
+ * Graceful shutdown: ao receber SIGTERM/SIGINT (deploy, restart, Ctrl+C),
+ * para de aceitar conexões, espera as requisições em andamento terminarem
+ * e fecha o pool do Prisma antes de sair.
+ */
+let shuttingDown = false;
 
-app.use('/api/v1/pokemons', pokemonRoutes);
-app.use('/api/v1/trainers', trainerRoutes);
-app.use('/api/v1/trainers', trainerTeamRoutes);
-app.use('/api/v1/trainer-pokemons', trainerPokemonRoutes);
+function gracefulShutdown(signal: string): void {
+  if (shuttingDown) {
+    return;
+  }
+  shuttingDown = true;
 
-app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+  logger.warn(`Sinal ${signal} recebido. Encerrando servidor e conexões...`);
 
-app.use(errorHandler);
+  server.close(async () => {
+    await prisma.$disconnect();
+    logger.info('Conexões encerradas com segurança. Processo finalizado.');
+    process.exit(0);
+  });
 
-const PORT = Number(process.env.PORT) || 3333;
+  // Força a saída se alguma conexão ficar presa
+  setTimeout(() => {
+    logger.error('Tempo limite de encerramento excedido. Forçando saída.');
+    process.exit(1);
+  }, 10_000).unref();
+}
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`⚡️ [server]: API rodando na porta ${PORT}`);
-});
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
