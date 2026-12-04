@@ -13,4 +13,5 @@ export interface ITrainerPokemonRepository {
   findByTrainerId(trainerId: string): Promise<TrainerPokemon[]>;
   countByTrainerId(trainerId: string): Promise<number>;
   update(id: string, data: UpdateTrainerPokemonData): Promise<TrainerPokemon>;
+  delete(id: string): Promise<void>;
 }

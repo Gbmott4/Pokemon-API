@@ -1,32 +1,33 @@
 import { Trainer } from '../../domain/entities/trainer';
 import { ITrainerRepository } from '../../domain/repositories/ITrainerRepository';
 import { NotFoundError } from '../../domain/errors/not-found-error';
+import { RequesterDTO } from '../dtos/AuthTokensDTO';
+import { ensureSelfOrAdmin } from './authorization';
 
 interface UpdateTrainerDTO {
   id: string;
   name: string;
   email: string;
   city: string;
+  requester: RequesterDTO;
 }
 
 export class UpdateTrainerUseCase {
   constructor(private trainerRepository: ITrainerRepository) {}
 
-  async execute(data: UpdateTrainerDTO): Promise<void> {
-    const existingTrainer = await this.trainerRepository.findById(data.id);
+  async execute(data: UpdateTrainerDTO): Promise<Trainer> {
+    ensureSelfOrAdmin(data.requester, data.id);
 
-    if (!existingTrainer) {
+    const existing = await this.trainerRepository.findById(data.id);
+
+    if (!existing) {
       throw new NotFoundError('Treinador não encontrado.');
     }
 
-    const trainer = new Trainer(
-      data.id,
-      data.name,
-      data.email,
-      data.city,
-      existingTrainer.createdAt,
-    );
+    existing.name = data.name;
+    existing.email = data.email.trim().toLowerCase();
+    existing.city = data.city;
 
-    await this.trainerRepository.update(trainer);
+    return this.trainerRepository.update(existing);
   }
 }

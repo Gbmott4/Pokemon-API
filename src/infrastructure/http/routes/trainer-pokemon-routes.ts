@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { makeTrainerPokemonController } from '../../../main/factories/makeTrainerPokemonController';
 import { validateRequest } from '../middlewares/validate-request';
+import { ensureAuthenticated } from '../middlewares/ensure-authenticated';
 import {
   trainerPokemonIdParamsSchema,
   updateTrainerPokemonSchema,
@@ -32,6 +33,7 @@ trainerPokemonRoutes.get('/', (req, res) => {
 
 trainerPokemonRoutes.patch(
   '/:id',
+  ensureAuthenticated,
   validateRequest({
     params: trainerPokemonIdParamsSchema,
     body: updateTrainerPokemonSchema,
@@ -40,7 +42,8 @@ trainerPokemonRoutes.patch(
     /*
       #swagger.tags = ['Trainer Pokémon']
       #swagger.summary = 'Altera o nível e/ou o apelido de um Pokémon'
-      #swagger.description = 'Atualização parcial: envie level, nickname ou os dois. Envie nickname: null para remover o apelido.'
+      #swagger.description = 'Atualização parcial: envie level, nickname ou os dois. Envie nickname: null para remover o apelido. Só o dono do Pokémon.'
+      #swagger.security = [{ "bearerAuth": [] }]
 
       #swagger.parameters['id'] = {
         in: 'path',
@@ -70,6 +73,24 @@ trainerPokemonRoutes.patch(
 
       #swagger.responses[400] = {
         description: 'Dados inválidos ou nenhum campo informado',
+        content: {
+          'application/json': {
+            schema: { $ref: '#/components/schemas/ErrorResponse' }
+          }
+        }
+      }
+
+      #swagger.responses[401] = {
+        description: 'Não autenticado',
+        content: {
+          'application/json': {
+            schema: { $ref: '#/components/schemas/ErrorResponse' }
+          }
+        }
+      }
+
+      #swagger.responses[403] = {
+        description: 'O Pokémon não é seu',
         content: {
           'application/json': {
             schema: { $ref: '#/components/schemas/ErrorResponse' }

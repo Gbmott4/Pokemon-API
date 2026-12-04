@@ -29,23 +29,23 @@ export const pokemonIdOrNameParamsSchema = z.object({
     .toLowerCase(),
 });
 
-// POST /trainers/:trainerId/captures
-export const capturePokemonSchema = z.object({
-  params: z.object({
-    trainerId: z.string().uuid('O trainerId deve ser um UUID válido'),
-  }),
-  body: z.object({
-    pokemonName: z
-      .string()
-      .trim()
-      .min(1, 'O nome do Pokémon é obrigatório')
-      .toLowerCase(),
-    level: levelSchema.default(MIN_LEVEL),
-    nickname: nicknameSchema.optional(),
-  }),
+// POST /me/team/catch (o treinador vem do JWT)
+export const catchPokemonSchema = z.object({
+  pokemonName: z
+    .string()
+    .trim()
+    .min(1, 'O nome do Pokémon é obrigatório')
+    .toLowerCase(),
+  level: levelSchema.default(MIN_LEVEL),
+  nickname: nicknameSchema.optional(),
 });
 
-export type CapturePokemonInput = z.infer<typeof capturePokemonSchema>;
+export type CatchPokemonInput = z.infer<typeof catchPokemonSchema>;
+
+// DELETE /me/team/:captureId
+export const captureIdParamsSchema = z.object({
+  captureId: z.string().uuid('O captureId deve ser um UUID válido'),
+});
 
 // GET /trainers/:trainerId/team
 export const trainerIdParamsSchema = z.object({

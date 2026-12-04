@@ -1,5 +1,6 @@
 import { PokemonApiDTO } from '@application/dtos/PokemonApiDTO';
 import { IPokeApiGateway } from '@domain/gateways/IPokeApiGateway';
+import { env } from '../config/env';
 
 interface PokeApiResponse {
   id: number;
@@ -26,7 +27,7 @@ interface PokeApiResponse {
 }
 
 export class PokeApiGateway implements IPokeApiGateway {
-  private readonly baseUrl = 'https://pokeapi.co/api/v2/pokemon';
+  private readonly baseUrl = env.POKEAPI_BASE_URL;
 
   async findByIdOrName(idOrName: string): Promise<PokemonApiDTO | null> {
     const normalized = idOrName.trim().toLowerCase();

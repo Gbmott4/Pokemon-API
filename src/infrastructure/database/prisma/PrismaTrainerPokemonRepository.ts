@@ -94,4 +94,8 @@ export class PrismaTrainerPokemonRepository implements ITrainerPokemonRepository
 
     return toTrainerPokemon(row);
   }
+
+  async delete(id: string): Promise<void> {
+    await prisma.trainer_pokemons.delete({ where: { id } });
+  }
 }

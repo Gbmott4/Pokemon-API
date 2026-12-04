@@ -84,4 +84,8 @@ export class InMemoryTrainerPokemonRepository implements ITrainerPokemonReposito
 
     return this.withRelations(item);
   }
+
+  async delete(id: string): Promise<void> {
+    this.items = this.items.filter((item) => item.id !== id);
+  }
 }

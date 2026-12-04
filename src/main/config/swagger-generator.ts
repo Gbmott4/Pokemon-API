@@ -3,7 +3,7 @@ import swaggerAutogen from 'swagger-autogen';
 
 const doc = {
   info: {
-    version: '2.1.0',
+    version: '3.0.0',
     title: 'PokéManager API',
     description:
       'API para gerenciamento de treinadores e dos seus Pokémon, integrada à PokéAPI oficial.',
@@ -15,13 +15,22 @@ const doc = {
   produces: ['application/json'],
   tags: [
     {
+      name: 'Auth',
+      description:
+        'Cadastro, login (JWT + refresh token), renovação, logout e perfil',
+    },
+    {
+      name: 'Me',
+      description: 'Rotas do treinador logado (o id vem do token JWT)',
+    },
+    {
       name: 'Pokemons',
       description:
         'Consulta de espécies (cache local de espécies capturadas + PokéAPI)',
     },
     {
       name: 'Trainers',
-      description: 'Cadastro de treinadores',
+      description: 'Consulta, edição e papéis (RBAC) dos treinadores',
     },
     {
       name: 'Trainer Pokémon',
@@ -29,7 +38,77 @@ const doc = {
         'Pokémon dos treinadores: captura, equipe, listagem e atualização de nível/apelido',
     },
   ],
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description:
+          'Cole o token retornado em POST /auth/login (sem a palavra Bearer)',
+      },
+    },
+  },
   definitions: {
+    RegisterDto: {
+      $name: 'Ash Ketchum',
+      $email: 'ash@example.com',
+      $city: 'Pallet',
+      $password: 'pikachu123',
+    },
+    LoginDto: {
+      $email: 'ash@example.com',
+      $password: 'pikachu123',
+    },
+    RefreshTokenDto: {
+      $refreshToken: '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed',
+    },
+    UpdateTrainerDto: {
+      $name: 'Ash Ketchum',
+      $email: 'ash@example.com',
+      $city: 'Viridian',
+    },
+    UpdateRoleDto: {
+      $role: 'GYM_LEADER',
+    },
+    TrainerPublic: {
+      id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+      name: 'Ash Ketchum',
+      city: 'Pallet',
+      role: 'TRAINER',
+      createdAt: '2026-12-03T14:00:00.000Z',
+    },
+    TrainerPrivate: {
+      id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+      name: 'Ash Ketchum',
+      email: 'ash@example.com',
+      city: 'Pallet',
+      role: 'TRAINER',
+      createdAt: '2026-12-03T14:00:00.000Z',
+    },
+    RegisterResponse: {
+      message: 'Treinador cadastrado com sucesso!',
+      data: { $ref: '#/definitions/TrainerPrivate' },
+    },
+    LoginResponse: {
+      data: {
+        trainer: { $ref: '#/definitions/TrainerPrivate' },
+        token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+        refreshToken: '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed',
+      },
+    },
+    TokensResponse: {
+      data: {
+        token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+        refreshToken: '6ec0bd7f-11c0-43da-975e-2a8ad9ebae0b',
+      },
+    },
+    TrainerPublicResponse: {
+      data: { $ref: '#/definitions/TrainerPublic' },
+    },
+    TrainerPrivateResponse: {
+      data: { $ref: '#/definitions/TrainerPrivate' },
+    },
     Pokemon: {
       id: 25,
       name: 'pikachu',
