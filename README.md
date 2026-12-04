@@ -7,15 +7,15 @@
 ![Docker](https://img.shields.io/badge/Docker-multi--stage-2496ED?logo=docker&logoColor=white)
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](./LICENSE)
 
-API RESTful para gerenciamento de Pokémon, treinadores e capturas, desenvolvida como projeto final da disciplina **Projeto de Banco de Dados** (UFF).
+API RESTful para gerenciamento de Pokémon, treinadores e capturas, desenvolvida como projeto final da disciplina **Tópicos Especiais em Engenharia de Software** (UFF).
 
 O projeto aplica **Clean Architecture**, persiste os dados em **PostgreSQL** com **Prisma** (migrations), valida as requisições e o `.env` com **Zod**, consome a **PokéAPI oficial**, tem autenticação **JWT** com **RBAC**, hardening **OWASP**, testes com **Jest + Supertest**, **CI no GitHub Actions** e deploy em **Docker multi-stage** no **Render** com banco no **Neon**.
 
 ### 🌐 Produção
 
-- **API:** https://SEU-SERVICO.onrender.com/api/v1  _(preencher após o deploy)_
-- **Swagger:** https://SEU-SERVICO.onrender.com/api/docs
-- **Healthcheck:** https://SEU-SERVICO.onrender.com/health
+- **API:** https://pokemanager-api-6p4p.onrender.com/api/v1
+- **Swagger:** https://pokemanager-api-6p4p.onrender.com/api/docs
+- **Healthcheck:** https://pokemanager-api-6p4p.onrender.com/health
 
 > No plano gratuito do Render a API "dorme" após 15 minutos sem uso; a primeira requisição pode levar ~1 minuto para acordar.
 
